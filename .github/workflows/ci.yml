@@ -1,0 +1,41 @@
+name: Train demo and benchmark
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python train.py --demo
+      - run: python -m pytest -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-training-results
+          path: artifacts/
+  benchmark:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Download NASA C-MAPSS FD001 benchmark
+        run: |
+          mkdir -p data
+          curl --fail --location --retry 2 --max-time 90 https://data.nasa.gov/docs/legacy/CMAPSSData.zip -o /tmp/cmapss.zip
+          python -c "import zipfile; z=zipfile.ZipFile('/tmp/cmapss.zip'); n=next(n for n in z.namelist() if n.split('/')[-1]=='train_FD001.txt'); open('data/train_FD001.txt','wb').write(z.read(n))"
+      - run: python train.py --data data/train_FD001.txt
+      - run: python -m pytest -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nasa-benchmark-results
+          path: artifacts/
