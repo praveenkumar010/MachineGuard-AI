@@ -1,0 +1,54 @@
+name: Build and deploy GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements.txt playwright
+      - name: Download NASA benchmark
+        run: |
+          mkdir -p data
+          curl --fail --location --retry 2 --max-time 90 https://data.nasa.gov/docs/legacy/CMAPSSData.zip -o /tmp/cmapss.zip
+          python -c "import zipfile; z=zipfile.ZipFile('/tmp/cmapss.zip'); n=next(n for n in z.namelist() if n.split('/')[-1]=='train_FD001.txt'); open('data/train_FD001.txt','wb').write(z.read(n))"
+      - run: python train.py --data data/train_FD001.txt
+      - run: python -m pytest -q
+      - run: python export_model.py
+      - run: node test_parity.mjs
+      - run: python -m playwright install --with-deps chromium
+      - run: python browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages-model-metrics
+          path: artifacts/metrics.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy tested static site
+        id: deployment
+        uses: actions/deploy-pages@v4
