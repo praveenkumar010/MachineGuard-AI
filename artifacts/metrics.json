@@ -1,0 +1,16 @@
+{
+  "data_source": "synthetic demonstration",
+  "selected_model": "hist_gradient_boosting",
+  "validation_mae_cycles": {
+    "ridge": 14.051836890683195,
+    "hist_gradient_boosting": 9.876083157091132
+  },
+  "test_mae_cycles": 10.581546080953176,
+  "test_rmse_cycles": 16.217851031641427,
+  "test_baseline_mae_cycles": 46.07127031019203,
+  "train_engines": 48,
+  "validation_engines": 16,
+  "test_engines": 16,
+  "rows": 12753,
+  "anomaly_note": "Outlier detector fitted on first 20 cycles of training engines; not validated as a failure classifier."
+}
